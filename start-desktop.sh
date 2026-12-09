@@ -2,10 +2,15 @@
 # PocketVM 真桌面 + 本机回环 VNC Viewer 启动脚本
 #
 # 用法（在 PocketVM 的 Linux 会话里）：
-#   bash /sdcard/PocketVM/config/start-desktop.sh
+#   bash /mnt/host/config/start-desktop.sh
 #
-# 注意：/sdcard 通常是 noexec 挂载，别用 ./start-desktop.sh，也别指望 chmod +x
-#       生效。用 bash 解释执行即可，App 里本来也是这么调 config/ 下脚本的。
+# 注意：
+#  - 从安卓文件管理器放文件用 /sdcard/PocketVM/config/，容器内同一份目录挂在
+#    /mnt/host/config/（工程只绑了 /mnt/host，没绑 /sdcard）。
+#  - 公共目录通常是 noexec，别用 ./start-desktop.sh，也别指望 chmod +x 生效，
+#    用 bash 解释执行即可。
+#  - 新版 App 检测到 config/vnc-viewer/index.html 会自己装 websockify 并起
+#    6080 → 5901；本脚本检测到 6080 已监听就只提示、不重复起桥。
 # 全部端口只绑 127.0.0.1，不对局域网/公网开放。
 
 set -u
@@ -16,7 +21,8 @@ WEB_DIR="${WEB_DIR:-${CFG_DIR}/vnc-viewer}"
 DISPLAY_NUM="${DISPLAY_NUM:-99}"
 export DISPLAY=":${DISPLAY_NUM}"
 GEOM="${GEOM:-1280x720x24}"
-VNC_PORT="${VNC_PORT:-5900}"
+# App 自带「桌面 / VNC」起的是 5901 的 Xvnc，默认对齐它，避免另起一套 X
+VNC_PORT="${VNC_PORT:-5901}"
 WS_PORT="${WS_PORT:-6080}"
 DESKTOP="${DESKTOP:-minimal}"
 INSTALL_DEPS="${INSTALL_DEPS:-0}"
@@ -48,18 +54,19 @@ fi
 
 if [ ! -f "${WEB_DIR}/index.html" ]; then
   log "找不到 Viewer 页面：${WEB_DIR}/index.html"
-  log "把 zip 里的 vnc-viewer/ 放到 /sdcard/PocketVM/config/vnc-viewer/"
+  log "把仓库里的 vnc-viewer/ 三个文件放到 /sdcard/PocketVM/config/vnc-viewer/"
   exit 1
 fi
 
-# ---- 已有桌面就别重复起 X ------------------------------------------------
+# ---- 已有桥 / 已有桌面就别重复起 ------------------------------------------
 if port_busy "${WS_PORT}"; then
-  log "127.0.0.1:${WS_PORT} 已在监听，直接打开 http://127.0.0.1:${WS_PORT}/ 即可"
+  log "127.0.0.1:${WS_PORT} 已在监听（新版 App 已自带桥），直接打开"
+  log "  http://127.0.0.1:${WS_PORT}/   即可，本脚本不再起第二套"
   exit 0
 fi
 
 if port_busy "${VNC_PORT}"; then
-  log "检测到 127.0.0.1:${VNC_PORT} 已有 VNC 服务端（多半是 App 自带「桌面 / VNC」起的）"
+  log "检测到 127.0.0.1:${VNC_PORT} 已有 VNC 服务端（App 自带 Xvnc）"
   log "跳过 Xvfb/openbox/x11vnc，只补一个 WebSocket 桥"
   STARTED_X=0
 else
