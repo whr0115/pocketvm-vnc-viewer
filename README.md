@@ -87,7 +87,7 @@ INSTALL_DEPS=1 bash /mnt/host/config/start-desktop.sh
    局域网，再加 Tight / ZRLE 和增量压缩才省流量。
 3. **中文输入**：RFB KeyEvent 发的是 X11 keysym，中文无法靠软键盘直接上屏，请用容器内
    输入法或剪贴板。ASCII 文本可直接在输入框发。
-4. Android 12 的 Phantom Process Killer 会 SIGKILL 后台子进程，长时间用请让 PocketVM
+4. 使用 aarch64的 Phantom Process Killer 会 SIGKILL 后台子进程，长时间用请让 PocketVM
    保持前台。
 5. `websockify` 只做字节转发，不解析 RFB，握手和解码都在 `rfb.js`；桥可由 App 自动起，
    也可由 `start-desktop.sh` 兜底，两者不要同时起（脚本会自己让开）。
